@@ -745,9 +745,48 @@
       .kor-match-card .m-ja{ font-size:1.02rem; }
       .kor-match-card.sel{ border-color:var(--violet); background:#EFEAFE; }
       @media (prefers-color-scheme: dark){ .kor-match-card.sel{ background:#2B2750; } }
-      .kor-match-card.matched{ border-color:var(--good); background:var(--good-bg); opacity:.62; box-shadow:none; }
+      .kor-match-card.matched{ border-color:var(--good); background:var(--good-bg); opacity:.8; box-shadow:none; animation:korMatchPop .28s ease; }
+      .kor-match-card{ position:relative; }
+      .kor-match-card.matched::after{
+        content:"✓"; position:absolute; top:4px; right:4px; width:20px; height:20px; border-radius:50%;
+        background:var(--good); color:#fff; font-size:.8rem; font-weight:800; line-height:1;
+        display:flex; align-items:center; justify-content:center;
+      }
+      @keyframes korMatchPop{ 0%{ transform:scale(1); } 40%{ transform:scale(1.045); } 100%{ transform:scale(1); } }
+      @media (prefers-reduced-motion: reduce){ .kor-match-card.matched{ animation:none; } }
       .kor-match-card:disabled{ cursor:default; }
+      /* あいさつ（セリフ）は長いので、ペアカード内だけ少し小さくして折り返しを許す */
+      .kor-match-card.phrase .m-hangul{ font-size:1.04rem; }
+      .kor-match-card.phrase .m-kana{ font-size:.74rem; word-break:normal; }
+      .kor-match-card.phrase .m-ja{ font-size:.9rem; word-break:normal; }
       #scr-quiz.kor-matching .mood-row{ display:none; }
+      #scr-quiz.kor-pair .question-text .kor-q-phrase{ font-size:clamp(1.3rem,4.4svh,1.8rem); }
+
+      /* ペア合わせ専用モード：道の画面の入口ボタンとプール選択 */
+      .kor-pair-entry{
+        display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+        background:var(--violet); color:#fff; border-radius:18px; padding:11px 14px;
+        box-shadow:0 4px 0 var(--violet-dark); margin:8px 0 2px; font-weight:800;
+      }
+      .kor-pair-entry:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--violet-dark); }
+      .kor-pair-entry .kp-ico{
+        font-size:1.55rem; line-height:1; background:rgba(255,255,255,.28); border-radius:12px;
+        width:46px; height:46px; display:flex; align-items:center; justify-content:center; flex:none;
+      }
+      .kor-pair-entry .kp-text{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+      .kor-pair-entry .kp-name{ font-size:1.16rem; line-height:1.3; }
+      .kor-pair-entry .kp-sub{ font-size:.83rem; font-weight:700; opacity:.95; line-height:1.35; }
+      .kor-pair-entry .kp-arrow{ margin-left:auto; font-size:1.25rem; flex:none; }
+      .kor-pair-hero{ display:flex; align-items:center; gap:10px; margin:2px 0 10px; }
+      .kor-pair-hero img{ width:62px; height:62px; flex:none; }
+      .kor-pair-hero .kor-bubble{ font-weight:800; line-height:1.45; }
+      .kor-pair-pool-btn{ padding:14px; }
+      .kor-pair-pool-btn .diff-name{ font-size:1.16rem; }
+      .kp-pool-ico{
+        width:46px; height:46px; border-radius:14px; flex:none; color:#fff;
+        display:flex; align-items:center; justify-content:center;
+        font-size:1.35rem; font-weight:800; line-height:1;
+      }
 
       /* 正解／不正解バナー（かなねこの吹き出し付き） */
       .kor-banner{
@@ -775,7 +814,14 @@
       .kor-banner-title{ font-weight:800; font-size:1.22rem; line-height:1.3; }
       .kor-banner.good .kor-banner-title{ color:#1E7A34; }
       .kor-banner.bad .kor-banner-title{ color:#B45309; }
-      .kor-banner-detail{ font-weight:800; font-size:.98rem; line-height:1.4; word-break:keep-all; }
+      .kor-banner-detail{ font-weight:800; font-size:.98rem; line-height:1.4; word-break:keep-all; white-space:pre-line; }
+      .kor-banner-btns{ display:flex; flex-direction:column; gap:6px; flex:none; }
+      .kor-banner-sub{
+        display:none; background:#fff; color:#173A3F; font-weight:800; font-size:.98rem;
+        border:2px solid rgba(23,58,63,.25); border-radius:999px; padding:8px 16px; white-space:nowrap;
+      }
+      .kor-banner.show .kor-banner-sub.show{ display:block; }
+      .kor-banner-sub:active{ transform:translateY(2px); }
       .kor-banner-next{
         flex:none; background:#58A700; color:#fff; font-weight:800; font-size:1.08rem;
         border-radius:999px; padding:13px 20px; box-shadow:0 4px 0 #3E7A00; white-space:nowrap;
@@ -932,7 +978,10 @@
             <div class="kor-banner-title" id="kor-banner-title"></div>
             <div class="kor-banner-detail" id="kor-banner-detail"></div>
           </div>
-          <button class="kor-banner-next" id="kor-banner-next" type="button">つぎへ</button>
+          <div class="kor-banner-btns">
+            <button class="kor-banner-next" id="kor-banner-next" type="button">つぎへ</button>
+            <button class="kor-banner-sub" id="kor-banner-sub" type="button">もどる</button>
+          </div>
         </div>
       </section>
 
@@ -1071,9 +1120,47 @@
           <span class="kor-pill stars" id="kor-stars-pill">⭐ 0 / 27</span>
         </div>
         <p class="page-lead" style="margin-bottom:2px;">レッスンの 道を すすもう！ クリアすると つぎが あくよ。</p>
+        <button type="button" class="kor-pair-entry" id="kor-pair-entry" data-goto="scr-kor-pair-select">
+          <span class="kp-ico" aria-hidden="true">🧩</span>
+          <span class="kp-text">
+            <span class="kp-name">ペア合わせで あそぶ</span>
+            <span class="kp-sub">たんご・セリフ・ハングル文字</span>
+          </span>
+          <span class="kp-arrow" aria-hidden="true">›</span>
+        </button>
         <p class="kor-path-msg" id="kor-path-msg" aria-live="polite"></p>
         <div class="kor-path" id="kor-path"></div>
        </div>
+      </section>
+
+      <!-- ============ KOREAN PAIR MATCHING: pool select ============ -->
+      <section class="screen" id="scr-kor-pair-select">
+        <div class="page-head">
+          <button class="back-btn" data-goto="scr-kor-home">← もどる</button>
+          <h2 class="page-title">ペア合わせ</h2>
+        </div>
+        <p class="page-lead" style="margin-bottom:4px;">5つの ペアを みつけよう！ まちがえなく できたら <strong><span id="kor-pair-pts-clean">5</span> P</strong>、まちがえても <strong><span id="kor-pair-pts-miss">3</span> P</strong> もらえるよ。</p>
+        <div class="kor-pair-hero">
+          <img id="kor-pair-select-cat" alt="かなねこ" />
+          <div class="kor-bubble">どれで あそぶ？ かんこくごの カードを タップすると おとが きけるよ。</div>
+        </div>
+        <div class="diff-list">
+          <button class="diff-btn kor-pair-pool-btn" data-kor-pair-pool="words">
+            <span class="kp-pool-ico" style="background:#E8833A;" aria-hidden="true">🐱</span>
+            <span><span class="diff-name">たんご</span><br /><span class="diff-desc">かんこくご ↔ いみ</span></span>
+            <span class="diff-pts" id="kor-pair-count-words">48こ</span>
+          </button>
+          <button class="diff-btn kor-pair-pool-btn" data-kor-pair-pool="greet">
+            <span class="kp-pool-ico" style="background:#1E9E6A;" aria-hidden="true">👋</span>
+            <span><span class="diff-name">あいさつ（セリフ）</span><br /><span class="diff-desc">セリフ ↔ いみ</span></span>
+            <span class="diff-pts" id="kor-pair-count-greet">16こ</span>
+          </button>
+          <button class="diff-btn kor-pair-pool-btn" data-kor-pair-pool="letters">
+            <span class="kp-pool-ico" style="background:#7C6BD9;" aria-hidden="true">ㅏ</span>
+            <span><span class="diff-name">ハングル文字</span><br /><span class="diff-desc">もじ ↔ よみかた</span></span>
+            <span class="diff-pts" id="kor-pair-count-letters">24こ</span>
+          </button>
+        </div>
       </section>
 
       <!-- ============ KOREAN LESSON INTRO (cards + lesson start) ============ -->
@@ -1715,6 +1802,7 @@
       if (id === "scr-quest-history") { try { renderQuestHistory(); } catch (e) {} }
       if (id === "scr-typing-setup") renderTypingSetup();
       if (id === "scr-kor-home") { try { renderKorPath(true); } catch (e) {} }
+      if (id === "scr-kor-pair-select") { try { renderKorPairSelect(); } catch (e) {} }
       if (id === "scr-rewards") renderRewards();
       if (id === "scr-parent") renderParent();
     }
@@ -2567,6 +2655,7 @@
       if (mode !== "capital" && mode !== "map") region = -1;
       var qs = buildQuestions(mode, diff, level, region);
       if (!qs.length) { showScreen("scr-home"); return; }
+      korPair = null;
       session = {
         mode: mode, diff: diff, level: level, region: (region == null ? -1 : region),
         ptsDiff: level === "adv" ? "hard" : diff,
@@ -2604,7 +2693,7 @@
       /* かんこくごレッスン用の表示を通常クイズへ持ち越さない */
       $("kor-banner").className = "kor-banner";
       $("quiz-timer").style.display = "";
-      $("scr-quiz").classList.remove("kor-matching");
+      $("scr-quiz").classList.remove("kor-matching", "kor-pair");
       $("quiz-count").textContent = (session.idx + 1) + " / " + session.questions.length;
       $("quiz-progress-fill").style.width = (session.idx / session.questions.length * 100) + "%";
       $("question-label").textContent = q.label + (session.mode === "korean" ? "" : "（" + DIFF_NAMES[session.diff] + "）") + (session.region != null && session.region >= 0 ? "・" + REGION_SCOPE_NAMES[session.region] : "");
@@ -2664,6 +2753,7 @@
       }
     }
     $("quiz-answer-area").addEventListener("click", function (e) {
+      if (korPair) { korPairAnswerClick(e); return; }
       if (korLesson) { korLessonAnswerClick(e); return; }
       var btn = e.target.closest("[data-choice]");
       if (!btn || !session || session.lock) return;
@@ -2910,6 +3000,15 @@
       setTimeout(function () { box.style.display = "none"; box.innerHTML = ""; }, 3600);
     }
     $("quiz-quit").addEventListener("click", function () {
+      if (korPair) {
+        showModal("やめる？", "とちゅうで やめると、この回の ポイントは もらえないよ。", "やめる", function () {
+          korHideBanner();
+          korPair = null;
+          $("scr-quiz").classList.remove("kor-matching", "kor-pair");
+          showScreen("scr-kor-pair-select");
+        }, "つづける");
+        return;
+      }
       if (korLesson) {
         showModal("やめる？", "とちゅうで やめると、この回の ポイントは もらえないよ。", "やめる", function () {
           endKorLessonTimer();
@@ -3492,6 +3591,23 @@
     ];
     var korCurrentNode = 0;
     var korLesson = null;
+    var korPair = null;
+    /* ペア合わせ専用モードのプール。たんごは全カテゴリ48語、あいさつは16セリフ、
+       ハングル文字は24文字（1ラウンドでは母音10／子音14のどちらか一方から5つ選ぶ。
+       同じ読みの文字が並ばないよう korSampleUnique の読み重複チェックも効く）。 */
+    var KOR_ALL_WORDS = [];
+    KOR_WORD_GROUPS.forEach(function (g) { KOR_ALL_WORDS = KOR_ALL_WORDS.concat(g.items); });
+    var KOR_PAIR_POOLS = {
+      words: { kind: "words", title: "たんご", label: "かんこくご ペア合わせ たんご",
+        count: function () { return KOR_ALL_WORDS.length; },
+        roundPool: function () { return KOR_ALL_WORDS; } },
+      greet: { kind: "greet", title: "あいさつ", label: "かんこくご ペア合わせ あいさつ",
+        count: function () { return KOR_GREETINGS.length; },
+        roundPool: function () { return KOR_GREETINGS; } },
+      letters: { kind: "letters", title: "ハングル文字", label: "かんこくご ペア合わせ ハングル文字",
+        count: function () { return KOR_VOWELS.length + KOR_CONSONANTS.length; },
+        roundPool: function () { return rnd(2) ? KOR_VOWELS : KOR_CONSONANTS; } }
+    };
     var KOR_PRAISE = ["すごい！", "そのちょうし！", "かんぺき！", "やったね！", "さすが！"];
     var KOR_GENTLE = ["おしい！", "つぎは できるよ"];
 
@@ -3946,6 +4062,7 @@
       if (!qs.length) { showScreen("scr-kor-home"); return; }
       endSessionTimer();
       session = null;
+      korPair = null;
       korLesson = {
         nodeIdx: idx, node: node, questions: qs, idx: 0,
         totalSlots: qs.length, cleared: 0, requeueCount: 0,
@@ -3968,24 +4085,65 @@
     }
     function korHideBanner() {
       $("kor-banner").className = "kor-banner";
+      $("kor-banner-sub").classList.remove("show");
       if (korLesson) korLesson.bannerShown = false;
+      if (korPair) korPair.bannerShown = false;
     }
-    function korShowBanner(good, title, detail) {
+    /* opts: { nextText, subText（もどる等の2つ目ボタン）, cat }。レッスンは従来どおり「つぎへ」のみ */
+    function korShowBanner(good, title, detail, opts) {
+      opts = opts || {};
       var banner = $("kor-banner");
       banner.className = "kor-banner show " + (good ? "good" : "bad");
-      $("kor-banner-cat").src = good ? CAT.joy : CAT.worried;
+      $("kor-banner-cat").src = opts.cat || (good ? CAT.joy : CAT.worried);
       $("kor-banner-title").textContent = title;
       $("kor-banner-detail").textContent = detail;
-      $("kor-banner-next").textContent = "つぎへ";
+      $("kor-banner-next").textContent = opts.nextText || "つぎへ";
+      var sub = $("kor-banner-sub");
+      if (opts.subText) { sub.textContent = opts.subText; sub.classList.add("show"); }
+      else sub.classList.remove("show");
       if (korLesson) korLesson.bannerShown = true;
+      if (korPair) korPair.bannerShown = true;
     }
     $("kor-banner-next").addEventListener("click", function () {
+      if (korPair && korPair.finished && korPair.bannerShown) {
+        startKorPair(korPair.poolId);
+        return;
+      }
       if (!korLesson || !korLesson.bannerShown) return;
       korHideBanner();
       korLesson.idx++;
       if (korLesson.idx >= korLesson.questions.length) finishKorLesson();
       else renderKorQuestion();
     });
+    $("kor-banner-sub").addEventListener("click", function () {
+      if (!korPair || !korPair.finished || !korPair.bannerShown) return;
+      korHideBanner();
+      korPair = null;
+      $("scr-quiz").classList.remove("kor-matching", "kor-pair");
+      showScreen("scr-kor-pair-select");
+    });
+    /* ペア合わせのカード列（レッスン内・専用モード共通）。
+       左：ハングル（たんご／あいさつは下にカタカナ読み、文字は文字だけ）、
+       右：意味（文字はカタカナ読み）。 */
+    function korMatchAreaHTML(kind, q) {
+      var phraseCls = kind === "greet" ? " phrase" : "";
+      var leftHTML = q.left.map(function (entry) {
+        var it = entry.item;
+        var inner = kind === "letters"
+          ? '<span class="m-letter">' + esc(it[0]) + "</span>"
+          : '<span class="m-hangul">' + esc(it[0]) + '</span><span class="m-kana">（' + esc(it[1]) + "）</span>";
+        return '<button type="button" class="kor-match-card' + phraseCls + '" data-match-side="left" data-match-id="' + entry.id + '">' + inner + "</button>";
+      }).join("");
+      var rightHTML = q.right.map(function (entry) {
+        var it = entry.item;
+        var inner = kind === "letters"
+          ? '<span class="m-ja">' + esc(it[1]) + "</span>"
+          : '<span class="m-ja">' + esc(it[2]) + "</span>";
+        return '<button type="button" class="kor-match-card' + phraseCls + '" data-match-side="right" data-match-id="' + entry.id + '">' + inner + "</button>";
+      }).join("");
+      return '<div class="kor-match"><div class="kor-match-col">' + leftHTML +
+        '</div><div class="kor-match-col">' + rightHTML + "</div></div>";
+    }
     function renderKorQuestion() {
       var q = korLesson.questions[korLesson.idx];
       var node = korLesson.node;
@@ -4031,22 +4189,7 @@
       }
       var area = $("quiz-answer-area");
       if (q.kind === "match") {
-        var leftHTML = q.left.map(function (entry) {
-          var it = entry.item;
-          var inner = node.kind === "letters"
-            ? '<span class="m-letter">' + esc(it[0]) + "</span>"
-            : '<span class="m-hangul">' + esc(it[0]) + '</span><span class="m-kana">（' + esc(it[1]) + "）</span>";
-          return '<button type="button" class="kor-match-card" data-match-side="left" data-match-id="' + entry.id + '">' + inner + "</button>";
-        }).join("");
-        var rightHTML = q.right.map(function (entry) {
-          var it = entry.item;
-          var inner = node.kind === "letters"
-            ? '<span class="m-ja">' + esc(it[1]) + "</span>"
-            : '<span class="m-ja">' + esc(it[2]) + "</span>";
-          return '<button type="button" class="kor-match-card" data-match-side="right" data-match-id="' + entry.id + '">' + inner + "</button>";
-        }).join("");
-        area.innerHTML = '<div class="kor-match"><div class="kor-match-col">' + leftHTML +
-          '</div><div class="kor-match-col">' + rightHTML + "</div></div>";
+        area.innerHTML = korMatchAreaHTML(node.kind, q);
       } else {
         area.innerHTML = '<div class="choices kor-choices' + (node.kind === "greet" ? " phrase" : "") + '">' + q.choices.map(function (c, i) {
           return '<button class="choice-btn" data-choice="' + i + '">' + (c.html || esc(c.label)) + "</button>";
@@ -4135,8 +4278,7 @@
       return $("quiz-answer-area").querySelector(
         '[data-match-side="' + side + '"][data-match-id="' + id + '"]');
     }
-    function korRefreshMatchSelection() {
-      var m = korLesson.match;
+    function korRefreshMatchSelection(m) {
       document.querySelectorAll(".kor-match-card").forEach(function (card) {
         var side = card.getAttribute("data-match-side");
         var id = parseInt(card.getAttribute("data-match-id"), 10);
@@ -4144,20 +4286,21 @@
         card.classList.toggle("sel", sel === id && !m.matched[id]);
       });
     }
-    function korAnswerMatch(card) {
-      var q = korLesson.questions[korLesson.idx];
-      var m = korLesson.match;
+    /* ペア合わせのタップ処理（レッスン内・専用モード共通）。
+       左カードのタップで発音し、左右そろったら判定する。
+       全部そろったら onComplete(まちがいなしだったか) を呼ぶ。 */
+    function korHandleMatchTap(q, kind, m, card, onComplete) {
       var side = card.getAttribute("data-match-side");
       var id = parseInt(card.getAttribute("data-match-id"), 10);
       if (m.matched[id]) return;
       if (side === "left") {
         var entry = q.items.filter(function (en) { return en.id === id; })[0];
-        if (entry) speakKo(korLesson.node.kind === "letters" ? entry.item[2] : entry.item[0]);
+        if (entry) speakKo(kind === "letters" ? entry.item[2] : entry.item[0]);
         m.selLeft = m.selLeft === id ? null : id;
       } else {
         m.selRight = m.selRight === id ? null : id;
       }
-      korRefreshMatchSelection();
+      korRefreshMatchSelection(m);
       if (m.selLeft == null || m.selRight == null) return;
       var leftId = m.selLeft, rightId = m.selRight;
       var leftEl = korMatchCardEl("left", leftId);
@@ -4175,13 +4318,7 @@
         beep(880, 0.14, 0);
         $("quiz-feedback").textContent = "";
         var doneCount = Object.keys(m.matched).length;
-        if (doneCount >= q.items.length) {
-          korLesson.lock = true;
-          var pair = scaledPoints(POINTS_TABLE.normal);
-          var clean = m.mismatch === 0;
-          if (!clean) korRecordMiss(q);
-          korSettleCorrect(q, clean ? pair[0] : pair[1], clean);
-        }
+        if (doneCount >= q.items.length) onComplete(m.mismatch === 0);
       } else {
         m.mismatch++;
         [leftEl, rightEl].forEach(function (el) {
@@ -4196,6 +4333,15 @@
         $("quiz-feedback").textContent = "おしい！ ちがう ペアだよ";
         $("quiz-feedback").className = "feedback bad";
       }
+    }
+    function korAnswerMatch(card) {
+      var q = korLesson.questions[korLesson.idx];
+      korHandleMatchTap(q, korLesson.node.kind, korLesson.match, card, function (clean) {
+        korLesson.lock = true;
+        var pair = scaledPoints(POINTS_TABLE.normal);
+        if (!clean) korRecordMiss(q);
+        korSettleCorrect(q, clean ? pair[0] : pair[1], clean);
+      });
     }
     function korLessonAnswerClick(e) {
       if (!korLesson || korLesson.lock) return;
@@ -4263,11 +4409,110 @@
       }
       korLesson = null;
       korHideBanner();
-      $("scr-quiz").classList.remove("kor-matching");
+      $("scr-quiz").classList.remove("kor-matching", "kor-pair");
       showScreen("scr-kor-complete");
       sndClear();
       launchConfetti();
     }
+
+    /* ---- ペア合わせ専用モード ----
+       道の進捗とは無関係にいつでも遊べる。1ラウンド5ペア、時間表示なし。
+       ノーミスで「ふつう」の1回目ポイント（5P）、まちがいがあれば2回目（3P）
+       （保護者のポイント速度倍率 scaledPoints がそのまま効く）。
+       クリアで連続日数に数え、履歴は mode:"korean"・label「かんこくご ペア合わせ ○○」。 */
+    function renderKorPairSelect() {
+      var pair = scaledPoints(POINTS_TABLE.normal);
+      $("kor-pair-pts-clean").textContent = pair[0];
+      $("kor-pair-pts-miss").textContent = pair[1];
+      $("kor-pair-count-words").textContent = KOR_PAIR_POOLS.words.count() + "こ";
+      $("kor-pair-count-greet").textContent = KOR_PAIR_POOLS.greet.count() + "こ";
+      $("kor-pair-count-letters").textContent = KOR_PAIR_POOLS.letters.count() + "こ";
+      $("kor-pair-select-cat").src = CAT.smile;
+    }
+    function startKorPair(poolId) {
+      var def = KOR_PAIR_POOLS[poolId];
+      if (!def) return;
+      endSessionTimer();
+      endKorLessonTimer();
+      session = null;
+      korLesson = null;
+      /* レッスンのペア合わせ問題生成をそのまま使う（意味・読みの重複なし抽選つき） */
+      var q = korMakeMatchQuestion({
+        kind: def.kind, pool: def.roundPool(), label: def.label, introTitle: def.title
+      });
+      korPair = {
+        poolId: poolId, def: def, kind: def.kind, q: q,
+        match: { selLeft: null, selRight: null, matched: {}, mismatch: 0 },
+        startAt: Date.now(), finished: false, bannerShown: false,
+        praiseIdx: rnd(KOR_PRAISE.length)
+      };
+      showScreen("scr-quiz");
+      renderKorPair();
+    }
+    function korPairUpdateProgress() {
+      if (!korPair) return;
+      var done = Object.keys(korPair.match.matched).length;
+      var total = korPair.q.items.length;
+      $("quiz-count").textContent = done + " / " + total;
+      $("quiz-progress-fill").style.width = (total ? done / total * 100 : 0) + "%";
+    }
+    function renderKorPair() {
+      var q = korPair.q;
+      korHideBanner();
+      $("quiz-timer").style.display = "none";
+      $("scr-quiz").classList.add("kor-matching", "kor-pair");
+      korPairUpdateProgress();
+      $("question-label").textContent = q.label;
+      $("question-visual").innerHTML = "";
+      $("question-text").innerHTML = q.text;
+      $("question-sub").textContent = q.sub || "";
+      $("quiz-feedback").textContent = "";
+      $("quiz-feedback").className = "feedback";
+      $("quiz-cat").src = CAT.think;
+      $("question-extra").innerHTML = "";
+      $("quiz-answer-area").innerHTML = korMatchAreaHTML(korPair.kind, q);
+    }
+    function korPairAnswerClick(e) {
+      if (!korPair || korPair.finished) return;
+      var card = e.target.closest("[data-match-id]");
+      if (!card) return;
+      korHandleMatchTap(korPair.q, korPair.kind, korPair.match, card, function (clean) {
+        finishKorPair(clean);
+      });
+      korPairUpdateProgress();
+    }
+    function finishKorPair(clean) {
+      if (!korPair || korPair.finished) return;
+      korPair.finished = true;
+      var pair = scaledPoints(POINTS_TABLE.normal);
+      var points = clean ? pair[0] : pair[1];
+      var sec = Math.round((Date.now() - korPair.startAt) / 1000);
+      var streak = korTouchStreak();
+      S.points += points;
+      S.totalEarned += points;
+      applyPointsCap();
+      S.history.push({
+        date: Date.now(), mode: "korean", label: korPair.def.label,
+        correct: korPair.q.items.length, total: korPair.q.items.length,
+        points: points, sec: sec
+      });
+      save();
+      try { sendProgress(); } catch (e) {}
+      floatPoints(points);
+      sndClear();
+      launchConfetti();
+      var praise = clean
+        ? KOR_PRAISE[korPair.praiseIdx % KOR_PRAISE.length]
+        : "できたね！";
+      korShowBanner(true, praise,
+        "ペア合わせ クリア！ +" + points + " P\n🔥 " + streak + "日連続",
+        { nextText: "もういちど", subText: "もどる", cat: CAT.celeb });
+    }
+    document.querySelectorAll("[data-kor-pair-pool]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        startKorPair(btn.getAttribute("data-kor-pair-pool"));
+      });
+    });
 
 
     /* ================= sync / emergency quests ================= */
