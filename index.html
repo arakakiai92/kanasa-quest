@@ -334,6 +334,7 @@
       .quest-row-sub .quest-points{color:#fff;}
       .quest-row-sub .qr-line{display:block;}
       .quest-row-sub .qr-nowrap{white-space:nowrap;}
+      .quest-row-sub .quest-issued-line{display:block;font-size:.78rem;font-weight:700;color:#fff;opacity:.92;}
       .quest-done-btn{background:#fff;color:#C81E1E;font-weight:800;border-radius:999px;padding:9px 16px;font-size:1rem;box-shadow:0 3px 0 rgba(0,0,0,.35);white-space:nowrap;border:3px solid #C81E1E;}
       .quest-done-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35);}
       .sync-status{font-weight:700;color:var(--ink-soft);font-size:.88rem;}
@@ -348,6 +349,7 @@
       .quest-modal-body .modal-mascot{width:clamp(84px,15dvh,112px);height:clamp(84px,15dvh,112px);}
       .quest-modal-body .modal-title{margin:6px 0 4px;font-size:1.3rem;color:#C81E1E;}
       .quest-modal-body .modal-text{font-weight:700;color:var(--ink-soft);line-height:1.6;margin:0 0 16px;}
+      .quest-modal-body .quest-popup-issued{display:inline-block;background:#FFF3C4;color:#9E2B0E;font-weight:800;font-size:.88rem;border:2px solid #FF8A00;border-radius:999px;padding:2px 12px;margin:2px 0 8px;line-height:1.4;}
       .quest-modal-ok{background:#E2481A !important;color:#fff !important;box-shadow:0 4px 0 #9E2B0E;}
       .quest-modal-ok:active{transform:translateY(2px);box-shadow:0 1px 0 #9E2B0E;}
       .celebration-modal-box{border-color:#E8A90C;}
@@ -367,6 +369,7 @@
       @media (prefers-color-scheme: dark){ .qh-points{ color:#FF9B7A; } }
       .qh-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px;}
       .qh-date{font-weight:700;font-size:.78rem;color:var(--ink-soft);}
+      .qh-issued{font-weight:800;font-size:.8rem;color:var(--ink-soft);}
       .qh-status{font-weight:800;font-size:.78rem;border-radius:999px;padding:2px 9px;white-space:nowrap;}
       .qh-status-active{background:#FFE1D6;color:#9E2B0E;border:2px solid #FF6B1A;}
       .qh-status-reported{background:#FFF3D6;color:#7A5200;border:2px solid var(--amber-dark);}
@@ -381,12 +384,14 @@
         .quest-modal-body .modal-mascot{width:64px;height:64px;}
         .quest-modal-body .modal-title{font-size:1.12rem;margin:3px 0;}
         .quest-modal-body .modal-text{margin-bottom:10px;font-size:.92rem;}
+        .quest-modal-body .quest-popup-issued{font-size:.82rem;margin-bottom:6px;padding:1px 10px;}
         .quest-modal-body .modal-btns button{padding:10px;}
         .quest-area{padding:6px 8px;}
         .quest-area-head{font-size:.95rem;}
         .quest-row{padding:4px 0;}
         .quest-row-title{font-size:.92rem;}
         .quest-row-sub{font-size:.78rem;}
+        .quest-row-sub .quest-issued-line{font-size:.74rem;}
         .quest-done-btn{padding:6px 12px;font-size:.92rem;}
       }
       /* ホームのレイアウト安全：クエストチップは自然な高さ（flex:none）で流れに置き、
@@ -963,6 +968,7 @@
         <div class="quest-modal-body">
           <img class="modal-mascot" id="quest-mascot" alt="かなねこ" />
           <h3 class="modal-title" id="quest-popup-title"></h3>
+          <div><span class="quest-popup-issued" id="quest-popup-issued" style="display:none;"></span></div>
           <p class="modal-text" id="quest-popup-points"></p>
           <div class="modal-btns">
             <button class="modal-cancel" id="quest-later">あとで</button>
@@ -3218,16 +3224,74 @@
       if (q && q.status === "active" && SYNC.pendingReports.indexOf(q.id) >= 0) return "reported";
       return q ? q.status : "";
     }
+    /* ---- クエスト発行時刻（created_at）の表示 ----
+       中継所が quests_for の各クエストに付ける created_at（ISO文字列）を、
+       日本時間（JST）基準の子ども向け相対表示にする：
+         きょう 15:30 に でたクエスト／きのう でたクエスト／
+         3日前に でたクエスト（12月9日）
+       created_at が無い・読めない場合は "" を返し、日付行自体を出さない
+       （旧履歴エントリや古い中継所応答でも壊れない）。 */
+    function parseQuestCreatedAt(value) {
+      try {
+        if (value == null || value === "") return null;
+        var t;
+        if (typeof value === "number") {
+          if (!isFinite(value) || value <= 0) return null;
+          t = value;
+        } else if (typeof value === "string") {
+          var s = value.trim();
+          if (!s) return null;
+          t = Date.parse(s);
+          if (!isFinite(t)) return null;
+        } else {
+          return null;
+        }
+        var d = new Date(t);
+        if (isNaN(d.getTime())) return null;
+        /* 明らかに異常な年（1970年等の初期値・桁違い）は発行時刻として扱わない */
+        var y = d.getUTCFullYear();
+        if (y < 2020 || y > 2100) return null;
+        return d;
+      } catch (e) { return null; }
+    }
+    function questIssuedLabel(createdAt, nowMs) {
+      try {
+        var issued = parseQuestCreatedAt(createdAt);
+        if (!issued) return "";
+        var now = (typeof nowMs === "number" && isFinite(nowMs)) ? nowMs : Date.now();
+        /* JST（UTC+9）の暦日で数える：端末のタイムゾーン設定に左右されない */
+        var JST_MS = 9 * 60 * 60 * 1000;
+        var issuedJst = new Date(issued.getTime() + JST_MS);
+        var nowJst = new Date(now + JST_MS);
+        var issuedDay = Math.floor(Date.UTC(issuedJst.getUTCFullYear(), issuedJst.getUTCMonth(), issuedJst.getUTCDate()) / 86400000);
+        var todayDay = Math.floor(Date.UTC(nowJst.getUTCFullYear(), nowJst.getUTCMonth(), nowJst.getUTCDate()) / 86400000);
+        var diffDays = todayDay - issuedDay;
+        if (diffDays <= 0) {
+          var hh = ("0" + issuedJst.getUTCHours()).slice(-2);
+          var mm = ("0" + issuedJst.getUTCMinutes()).slice(-2);
+          return "きょう " + hh + ":" + mm + " に でたクエスト";
+        }
+        if (diffDays === 1) return "きのう でたクエスト";
+        return diffDays + "日前に でたクエスト（" + (issuedJst.getUTCMonth() + 1) + "月" + issuedJst.getUTCDate() + "日）";
+      } catch (e) { return ""; }
+    }
+    function questIssuedLineHTML(q) {
+      var label = q ? questIssuedLabel(q.created_at) : "";
+      return label ? '<span class="quest-issued-line">' + esc(label) + "</span>" : "";
+    }
     /* ---- quest history (local, stored inside SYNC / kanasa_quest_sync_v1) ---- */
     function questHistoryEnsure() {
       if (!SYNC.questHistory || typeof SYNC.questHistory !== "object" || Array.isArray(SYNC.questHistory)) SYNC.questHistory = {};
       return SYNC.questHistory;
     }
-    function questHistoryUpsert(id, title, points, status, both) {
+    function questHistoryUpsert(id, title, points, status, both, createdAt) {
       id = String(id);
       var h = questHistoryEnsure();
       var now = Date.now();
       var prev = h[id];
+      /* 発行時刻：今回の取得で読めたものを優先し、読めなければ前回の値を
+         引き継ぐ（初回保存＋後続取得での補完。旧エントリは無いまま＝表示なし） */
+      var issuedDate = parseQuestCreatedAt(createdAt) || (prev ? parseQuestCreatedAt(prev.created_at) : null);
       var entry = {
         id: id,
         title: title != null && String(title) !== "" ? String(title) : (prev ? prev.title : ""),
@@ -3238,14 +3302,15 @@
         firstSeenAt: prev && typeof prev.firstSeenAt === "number" ? prev.firstSeenAt : now,
         updatedAt: now
       };
+      if (issuedDate) entry.created_at = issuedDate.toISOString();
       /* done / sibling は終端：サーバー側の古い状態で巻き戻さない */
       if (prev && (prev.status === "done") && entry.status !== "done") entry.status = "done";
       if (prev && (prev.status === "sibling") && entry.status !== "sibling") entry.status = "sibling";
       h[id] = entry;
       return entry;
     }
-    function questHistoryMarkDone(id, title, points) {
-      var entry = questHistoryUpsert(id, title, points, "done");
+    function questHistoryMarkDone(id, title, points, createdAt) {
+      var entry = questHistoryUpsert(id, title, points, "done", undefined, createdAt);
       entry.status = "done";
       entry.updatedAt = Date.now();
       saveSync();
@@ -3293,7 +3358,7 @@
            途中終了時にも次回取得で再試行できるようにするため）。
            成功時は claimQuest 側で "done"（クリア！）にする。 */
         else if (status === "approved" && claimEligibleIds && claimEligibleIds[id]) status = "reported";
-        questHistoryUpsert(id, q.title, q.points, status, q.child === "both");
+        questHistoryUpsert(id, q.title, q.points, status, q.child === "both", q.created_at);
       });
       /* 以前 active/reported/approved で見ていたのに今回の取得から消えたもの → 原則 取り消し（claim済みは done のまま）。
          ただし 'both' クエストを自分が報告しないまま消えた場合は、きょうだいが先に完了したものとして sibling にする。
@@ -3339,10 +3404,15 @@
         var lab = QUEST_HISTORY_LABELS[e.status] || QUEST_HISTORY_LABELS.active;
         var dateStr = "";
         try { dateStr = fmtDate(typeof e.updatedAt === "number" ? e.updatedAt : (typeof e.firstSeenAt === "number" ? e.firstSeenAt : Date.now())); } catch (err) { dateStr = ""; }
+        /* 発行時刻が記録されているエントリだけ相対表示を足す。
+           created_at の無い旧エントリは今までどおり（余分な日付は出さない） */
+        var issuedLabel = questIssuedLabel(e.created_at);
         return '<div class="qh-item"><div class="qh-item-top"><div class="qh-title">' + esc(e.title || "") + '</div>' +
           '<div class="qh-points">' + (Number(e.points) || 0) + ' P</div></div>' +
           '<div class="qh-meta"><span class="qh-status ' + lab.cls + '">' + esc(lab.text) + '</span>' +
-          (dateStr ? '<span class="qh-date">' + esc(dateStr) + '</span>' : "") + '</div></div>';
+          (dateStr ? '<span class="qh-date">' + esc(dateStr) + '</span>' : "") + '</div>' +
+          (issuedLabel ? '<div class="qh-meta"><span class="qh-issued">' + esc(issuedLabel) + '</span></div>' : "") +
+          '</div>';
       }).join("");
     }
     function renderQuestChip() {
@@ -3362,10 +3432,12 @@
         var st = questEffectiveStatus(q);
         if (st === "reported") {
           return '<div class="quest-row quest-row-reported"><div class="quest-row-main"><div class="quest-row-title">' + esc(q.title) + '</div>' +
-            '<div class="quest-row-sub"><span class="qr-line">ほうこく済み</span><span class="qr-line qr-nowrap">カーチャンかトーチャンの確認待ち</span></div></div></div>';
+            '<div class="quest-row-sub"><span class="qr-line">ほうこく済み</span><span class="qr-line qr-nowrap">カーチャンかトーチャンの確認待ち</span>' +
+            questIssuedLineHTML(q) + '</div></div></div>';
         }
         return '<div class="quest-row" data-quest-open="' + esc(q.id) + '"><div class="quest-row-main"><div class="quest-row-title">' + esc(q.title) + '</div>' +
-          '<div class="quest-row-sub"><span class="quest-points">' + (Number(q.points) || 0) + ' P</span> の ごほうび！</div></div>' +
+          '<div class="quest-row-sub"><span class="quest-points">' + (Number(q.points) || 0) + ' P</span> の ごほうび！' +
+          questIssuedLineHTML(q) + '</div></div>' +
           '<button type="button" class="quest-done-btn" data-quest-report="' + esc(q.id) + '">できた！</button></div>';
       }).join("");
     }
@@ -3403,7 +3475,7 @@
         grantQuestPoints(pts);
         SYNC.claimedQuestIds.push(id);
         saveSync();
-        try { questHistoryMarkDone(id, data.title || q.title || "", pts); } catch (eH) {}
+        try { questHistoryMarkDone(id, data.title || q.title || "", pts, q.created_at); } catch (eH) {}
         celebrationQueue.push({ id: id, title: data.title || q.title || "", points: pts });
         renderHome();
         sendProgress();
@@ -3415,7 +3487,9 @@
          行う（この端末が報告済み＝履歴ステータス "reported" のものだけ）。 */
       var claimEligibleIds = locallyReportedQuestIds();
       questsCache = (serverQuests || []).filter(function (q) { return q && q.id != null; }).map(function (q) {
-        return { id: String(q.id), title: String(q.title || ""), points: Number(q.points) || 0, status: String(q.status || ""), child: String(q.child || "") };
+        /* created_at（発行時刻）は読めた場合だけ保持する。無い・壊れている場合は null＝日付行なし */
+        var issuedDate = parseQuestCreatedAt(q.created_at);
+        return { id: String(q.id), title: String(q.title || ""), points: Number(q.points) || 0, status: String(q.status || ""), child: String(q.child || ""), created_at: issuedDate ? issuedDate.toISOString() : null };
       });
       try { questHistorySyncFromFetch(questsCache, claimEligibleIds); } catch (eH) {}
       /* pendingReports の掃除：サーバーが reported/approved を返したもの・一覧から消えたものは解除（サーバー状態が正） */
@@ -3556,7 +3630,7 @@
           if (ix >= 0) { SYNC.pendingReports.splice(ix, 1); saveSync(); }
           var q = findQuest(id);
           if (q && q.status === "active") q.status = "reported";
-          try { if (q) { questHistoryUpsert(id, q.title, q.points, "reported"); saveSync(); } } catch (eH) {}
+          try { if (q) { questHistoryUpsert(id, q.title, q.points, "reported", undefined, q.created_at); saveSync(); } } catch (eH) {}
           renderQuestChip();
           return true;
         }
@@ -3569,7 +3643,7 @@
         SYNC.pendingReports.push(id);
         saveSync();
       }
-      try { var qr = findQuest(id); if (qr) { questHistoryUpsert(id, qr.title, qr.points, "reported"); saveSync(); } } catch (eH) {}
+      try { var qr = findQuest(id); if (qr) { questHistoryUpsert(id, qr.title, qr.points, "reported", undefined, qr.created_at); saveSync(); } } catch (eH) {}
       renderQuestChip();   /* 楽観表示：チップはすぐ報告済みになる */
       if (questPopupId === id) closeQuestPopup();
       postReport(id);
@@ -3594,6 +3668,12 @@
       }
       $("quest-mascot").src = CAT.smile;
       $("quest-popup-title").textContent = q.title;
+      var issuedEl = $("quest-popup-issued");
+      var issuedLabel = questIssuedLabel(q.created_at);
+      if (issuedEl) {
+        issuedEl.textContent = issuedLabel;
+        issuedEl.style.display = issuedLabel ? "inline-block" : "none";
+      }
       $("quest-popup-points").textContent = (Number(q.points) || 0) + " P の ごほうび！";
       $("quest-back").classList.add("open");
     }
