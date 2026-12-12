@@ -283,9 +283,18 @@
       #scr-kor-home .page-title, #scr-kor-sub .page-title{ font-size:clamp(1rem,4.9vw,1.3rem); white-space:nowrap; }
       .kor-sub-btn{ border-color:var(--violet); }
       .kor-sub-btn .diff-name{ font-size:1.15rem; }
-      /* クイズの問題文（ハングル）は大きく。あいさつは長いので少し小さめ */
+      /* クイズの問題文（ハングル）は大きく。あいさつは長いので少し小さめ。
+         たんご／あいさつはハングルの下にカタカナ読みを最初から出す
+         （ハングルが読めないうちは音だけが頼りになってしまうため）。
+         読みはハングルより小さく・紫で控えめにし、主役はハングルのまま。 */
       .question-text .kor-q{ font-size:clamp(2rem,7svh,3rem); line-height:1.2; }
       .question-text .kor-q-phrase{ font-size:clamp(1.45rem,5svh,2.1rem); line-height:1.3; }
+      .question-text .kor-q-kana{
+        display:block; margin-top:2px; letter-spacing:.04em;
+        font-size:clamp(1.02rem,3.1svh,1.32rem); line-height:1.3; font-weight:800;
+        color:var(--violet-dark);
+      }
+      @media (prefers-color-scheme: dark){ .question-text .kor-q-kana{ color:#C4B5FD; } }
       /* おとボタン＋ヒントボタン（3段階）の横並び */
       .kor-btn-row{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:6px; }
       .kor-btn-row .speak-btn{ margin-top:0; }
@@ -3364,6 +3373,26 @@
         return { label: l, correct: l === answerLabel };
       });
     }
+    /* たんご／あいさつの問題文：ハングルの下にカタカナ読みを最初から出す。
+       読みが最初から見えるので、ヒントは読み方ではなく意味側を
+       少しずつ明かす3段階にする（カテゴリ→意味の頭1文字→頭2文字）。
+       意味が2文字以下なら3段階目でそのまま全部出す。 */
+    function korQuestionText(item, phrase) {
+      return '<span class="' + (phrase ? "kor-q-phrase" : "kor-q") + '">' + esc(item[0]) + "</span>" +
+        '<span class="kor-q-kana">（' + esc(item[1]) + "）</span>";
+    }
+    function korMeaningHints(firstHint, meaning) {
+      return [
+        firstHint,
+        "いみの さいしょは 「" + meaning.charAt(0) + "」だよ",
+        meaning.length <= 2
+          ? "いみは 「" + meaning + "」だよ"
+          : "いみの さいしょは 「" + meaning.slice(0, 2) + "…」だよ"
+      ];
+    }
+    function korCategoryHint(cat) {
+      return cat === "かず" ? "かずを あらわす ことばだよ" : cat + "の なまえだよ";
+    }
     function korLetterQuestions(totalQ) {
       var all = KOR_VOWELS.map(function (it) { return { item: it, group: KOR_VOWELS, groupName: "ぼいん" }; })
         .concat(KOR_CONSONANTS.map(function (it) { return { item: it, group: KOR_CONSONANTS, groupName: "しいん" }; }));
@@ -3390,7 +3419,7 @@
     function korWordQuestions(totalQ) {
       var all = [];
       KOR_WORD_GROUPS.forEach(function (g) {
-        g.items.forEach(function (it) { all.push({ item: it, group: g.items }); });
+        g.items.forEach(function (it) { all.push({ item: it, group: g.items, cat: g.cat }); });
       });
       return shuffle(all).slice(0, totalQ).map(function (entry) {
         var it = entry.item;
@@ -3404,14 +3433,10 @@
         }
         return {
           kind: "choice", prefIdx: null, label: KOR_SUBS.words.label,
-          text: '<span class="kor-q">' + esc(it[0]) + "</span>",
+          text: korQuestionText(it, false),
           sub: "ただしい いみを えらんでね",
           choices: korChoices(it[2], others.map(function (x) { return x[2]; })),
-          textHints: [
-            "よみかたは 「" + it[1].charAt(0) + "…」から はじまるよ",
-            "よみかたは 「" + it[1] + "」だよ",
-            "いみの さいしょは 「" + it[2].charAt(0) + "」だよ"
-          ],
+          textHints: korMeaningHints(korCategoryHint(entry.cat), it[2]),
           revealText: "「" + it[0] + "（" + it[1] + "）」は " + it[2],
           missText: "「" + it[0] + "（" + it[1] + "）」は " + it[2],
           speakKoText: it[0], answerSpeakKo: it[0]
@@ -3423,14 +3448,10 @@
         var others = korPickDistractors(KOR_GREETINGS, function (x) { return x[2]; }, it[2], 3);
         return {
           kind: "choice", prefIdx: null, label: KOR_SUBS.greet.label,
-          text: '<span class="kor-q-phrase">' + esc(it[0]) + "</span>",
+          text: korQuestionText(it, true),
           sub: "ただしい いみを えらんでね",
           choices: korChoices(it[2], others.map(function (x) { return x[2]; })),
-          textHints: [
-            "よみかたは 「" + it[1].charAt(0) + "…」から はじまるよ",
-            "よみかたは 「" + it[1] + "」だよ",
-            "いみの さいしょは 「" + it[2].charAt(0) + "」だよ"
-          ],
+          textHints: korMeaningHints("あいさつの ことばだよ", it[2]),
           revealText: "「" + it[0] + "（" + it[1] + "）」は " + it[2],
           missText: "「" + it[0] + "（" + it[1] + "）」は " + it[2],
           speakKoText: it[0], answerSpeakKo: it[0]
