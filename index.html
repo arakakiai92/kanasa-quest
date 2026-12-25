@@ -337,6 +337,9 @@
       .history-item .h-sub{ color:var(--ink-soft); font-size:.82rem; }
       .history-item .h-pts{ color:var(--coral-dark); font-weight:800; white-space:nowrap; }
       @media (prefers-color-scheme: dark){ .history-item .h-pts{ color:#FF9B7A; } }
+      .history-more{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+      .history-more-btn{ background:var(--panel2); border:2px solid var(--line); border-radius:999px; padding:10px 22px; font-weight:800; font-size:.95rem; min-height:44px; }
+      .history-more-btn:active{ transform:translateY(2px); }
       .mini-btn{ background:var(--panel2); border:2px solid var(--line); border-radius:999px; padding:8px 16px; font-weight:800; }
       .mini-btn.save{ background:var(--teal); color:#fff; border-color:var(--teal); }
       .reward-actions{ display:flex; gap:8px; flex-shrink:0; }
@@ -1004,6 +1007,29 @@
       #scr-kanji-play.kanji-zoom .kanji-big{font-size:clamp(7rem,25dvh,10.5rem);}
       #scr-kanji-play.kanji-zoom .kanji-read-word{font-size:1.95rem;}
       #scr-kanji-play.kanji-zoom #kanji-choices .choice-btn{font-size:1.85rem;}
+
+      /* かんじ：ピンチズーム（漢字の一部を大きくしてなぞる。1.0〜3.0倍）。
+         拡大するのはステージの中身だけ（ガイド・書き順アニメ・答え・書いた線）で、
+         UIやボタンはそのまま。＋／−は地図モードと同じ右上の丸ボタン、
+         「1.0×にもどす」はズーム中だけ左上に出る。ボタンはステージ内に
+         重ねるので、書き取りエリアの高さ計算には影響しない */
+      .kanji-stage{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+      .kanji-view-controls{position:absolute;top:8px;right:8px;z-index:3;display:flex;flex-direction:column;gap:6px;}
+      .kanji-view-btn{
+        width:42px;height:42px;border-radius:50%;border:2px solid var(--line);
+        background:var(--panel);opacity:.94;color:var(--ink);font-weight:800;font-size:1.3rem;line-height:1;
+        box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;touch-action:none;
+      }
+      .kanji-view-btn:active{transform:translateY(2px);box-shadow:none;}
+      .kanji-view-btn:disabled{opacity:.38;box-shadow:none;}
+      .kanji-view-reset{
+        position:absolute;top:8px;left:8px;z-index:3;display:none;
+        background:var(--teal);border:2px solid var(--teal-dark);color:#fff;
+        border-radius:999px;padding:7px 13px;font-weight:800;font-size:.92rem;
+        box-shadow:0 3px 0 var(--teal-dark);touch-action:none;white-space:nowrap;
+      }
+      .kanji-view-reset.show{display:block;}
+      .kanji-view-reset:active{transform:translateY(2px);box-shadow:none;}
     </style>
   </head>
   <body>
@@ -1226,17 +1252,26 @@
         </div>
         <div class="kanji-prompt" id="kanji-prompt"></div>
         <div class="kanji-info" id="kanji-info"></div>
-        <div class="kanji-stage" id="kanji-stage">
+        <div class="kanji-stage" id="kanji-stage" data-view-scale="1.000" data-view-tx="0.0000" data-view-ty="0.0000">
           <svg class="kanji-svg" viewBox="0 0 109 109" aria-hidden="true">
-            <line class="kanji-cross" x1="54.5" y1="0" x2="54.5" y2="109" />
-            <line class="kanji-cross" x1="0" y1="54.5" x2="109" y2="54.5" />
-            <g class="kanji-guide" id="kanji-guide"></g>
+            <g class="kanji-view">
+              <line class="kanji-cross" x1="54.5" y1="0" x2="54.5" y2="109" />
+              <line class="kanji-cross" x1="0" y1="54.5" x2="109" y2="54.5" />
+              <g class="kanji-guide" id="kanji-guide"></g>
+            </g>
           </svg>
           <canvas id="kanji-canvas"></canvas>
           <svg class="kanji-svg" viewBox="0 0 109 109" aria-hidden="true">
-            <g class="kanji-answer" id="kanji-answer" style="display:none;"></g>
-            <g class="kanji-anim" id="kanji-anim"></g>
+            <g class="kanji-view">
+              <g class="kanji-answer" id="kanji-answer" style="display:none;"></g>
+              <g class="kanji-anim" id="kanji-anim"></g>
+            </g>
           </svg>
+          <button class="kanji-view-reset" id="kanji-view-reset" type="button" aria-label="等倍（1.0倍）にもどす">1.0×にもどす</button>
+          <div class="kanji-view-controls">
+            <button class="kanji-view-btn" id="kanji-view-in" type="button" aria-label="書き取りエリアを拡大する">＋</button>
+            <button class="kanji-view-btn" id="kanji-view-out" type="button" aria-label="書き取りエリアを縮小する" disabled>−</button>
+          </div>
         </div>
         <div class="kanji-tools" id="kanji-tools"></div>
         <div class="feedback" id="kanji-feedback"></div>
@@ -1414,6 +1449,7 @@
         <div class="card-panel" id="exchange-history-panel" style="display:none;">
           <h3>こうかん履歴</h3>
           <div id="exchange-history"></div>
+          <div class="history-more" id="exchange-history-more" style="display:none;"></div>
         </div>
        </div>
       </section>
@@ -2009,7 +2045,7 @@
       if (id === "scr-kanji-home") { try { renderKanjiHome(); } catch (e) {} }
       if (id === "scr-kor-home") { try { renderKorPath(true); } catch (e) {} }
       if (id === "scr-kor-pair-select") { try { renderKorPairSelect(); } catch (e) {} }
-      if (id === "scr-rewards") renderRewards();
+      if (id === "scr-rewards") { exchangeShown = EXCHANGE_PAGE; renderRewards(); }
       if (id === "scr-parent") renderParent();
     }
     document.querySelectorAll("[data-goto]").forEach(function (btn) {
@@ -2068,6 +2104,30 @@
       return S.rewards.map(function (r, i) { return { reward: r, index: i }; })
         .sort(function (a, b) { return (a.reward.cost - b.reward.cost) || (a.index - b.index); });
     }
+    /* 交換履歴：初期表示は直近10件。「もっと見る」で10件ずつ追加、「とじる」で10件に戻す */
+    var EXCHANGE_PAGE = 10;
+    var exchangeShown = EXCHANGE_PAGE;
+    function renderExchangeHistory() {
+      var hp = $("exchange-history-panel");
+      var total = S.exchanges.length;
+      if (!total) { hp.style.display = "none"; return; }
+      hp.style.display = "";
+      if (!(exchangeShown >= EXCHANGE_PAGE)) exchangeShown = EXCHANGE_PAGE;
+      var shown = Math.min(exchangeShown, total);
+      $("exchange-history").innerHTML = S.exchanges.slice().reverse().slice(0, shown).map(function (x) {
+        return '<div class="history-item"><span>' + esc(x.name) + '<br /><span class="h-sub">' + fmtDate(x.date) + '</span></span><span class="h-pts">-' + x.cost + " P</span></div>";
+      }).join("");
+      var btns = "";
+      if (shown < total) btns += '<button class="history-more-btn" data-history-more="1">もっと見る（あと ' + (total - shown) + '件）</button>';
+      if (shown > EXCHANGE_PAGE) btns += '<button class="history-more-btn" data-history-close="1">とじる</button>';
+      var more = $("exchange-history-more");
+      more.innerHTML = btns;
+      more.style.display = btns ? "" : "none";
+    }
+    $("exchange-history-panel").addEventListener("click", function (e) {
+      if (e.target.closest("[data-history-more]")) { exchangeShown += EXCHANGE_PAGE; renderExchangeHistory(); }
+      else if (e.target.closest("[data-history-close]")) { exchangeShown = EXCHANGE_PAGE; renderExchangeHistory(); }
+    });
     function renderRewards() {
       var cap = pointsCap();
       $("rewards-points").textContent = cap !== null ? (S.points + " / " + cap + " P") : (S.points + " P");
@@ -2088,13 +2148,7 @@
             '<button class="exchange-btn" data-exchange="' + item.index + '"' + (can ? "" : " disabled") + ">こうかん</button></div>";
         }).join("");
       }
-      var hp = $("exchange-history-panel");
-      if (S.exchanges.length) {
-        hp.style.display = "";
-        $("exchange-history").innerHTML = S.exchanges.slice().reverse().slice(0, 3).map(function (x) {
-          return '<div class="history-item"><span>' + esc(x.name) + '<br /><span class="h-sub">' + fmtDate(x.date) + '</span></span><span class="h-pts">-' + x.cost + " P</span></div>";
-        }).join("");
-      } else { hp.style.display = "none"; }
+      renderExchangeHistory();
     }
     $("rewards-list").addEventListener("click", function (e) {
       var btn = e.target.closest("[data-exchange]");
@@ -4970,6 +5024,10 @@
       var entry = q.entry;
       s.attempts = 0; s.hintStage = 0; s.lock = false;
       s.strokes = []; s.drawing = false;
+      /* 次の問題は等倍（1.0×）から。触れたままの指の記録も捨てる */
+      kanjiPointers.clear();
+      kanjiDrawPointerId = null;
+      kanjiResetView();
       kanjiStopAnim();
       $("scr-kanji-play").setAttribute("data-format", q.format);
       $("kanji-count").textContent = (s.idx + 1) + " / " + s.queue.length;
@@ -5132,6 +5190,87 @@
     }
 
     /* ---- キャンバス ---- */
+    /* ピンチズーム（書き取りキャンバス内だけ 1.0〜3.0倍。ページ全体は拡大しない）。
+       表示変換：画面上の位置（ステージに対する割合 0〜1）= 論理座標×scale + (tx,ty)。
+       線データは従来どおり論理座標（0〜1）で保持し、ガイド漢字・書き順アニメ・
+       答えの重ね表示・書いた線はすべて同じ変換で描くので、ズーム中に書いた線も
+       漢字に対する相対位置がずれず、等倍に戻しても元の位置に表示される。
+       tx,ty は [1-scale, 0] に制限し、拡大中も漢字の外側の余白が見えないようにする。
+       「🔍 大きく」トグルや画面回転でステージの実寸が変わっても、変換は割合で
+       持っているので線の位置は変わらない。次の問題に移ったら等倍にリセットする。 */
+    var KANJI_VIEW_MIN = 1, KANJI_VIEW_MAX = 3;
+    var kanjiView = { scale: 1, tx: 0, ty: 0 };
+    var kanjiPointers = new Map(); /* pointerId -> {x,y}（client座標） */
+    var kanjiDrawPointerId = null; /* 描画中の指。ピンチ後は残った指では描かない */
+    /* ピンチ開始時点の指の状態と表示変換。変換は毎回ここから計算する
+       （逐次計算だと、端でクランプした時に表示が少しずつずれてしまうため） */
+    var kanjiPinchStart = null; /* {dist, mx, my, scale, tx, ty}（mx,myはステージ割合） */
+    var kanjiPinchPrev = null; /* 前回の指の状態 {dist, mx, my} */
+    var kanjiStrokeStartedAt = 0;
+    function kanjiClampView() {
+      var v = kanjiView;
+      v.scale = Math.max(KANJI_VIEW_MIN, Math.min(KANJI_VIEW_MAX, v.scale));
+      if (v.scale <= KANJI_VIEW_MIN + 0.001) { v.scale = 1; v.tx = 0; v.ty = 0; return; }
+      v.tx = Math.max(1 - v.scale, Math.min(0, v.tx));
+      v.ty = Math.max(1 - v.scale, Math.min(0, v.ty));
+    }
+    function kanjiApplyView() {
+      kanjiClampView();
+      var v = kanjiView;
+      var transform = "translate(" + (v.tx * 109) + " " + (v.ty * 109) + ") scale(" + v.scale + ")";
+      document.querySelectorAll(".kanji-view").forEach(function (g) {
+        g.setAttribute("transform", transform);
+      });
+      var stage = $("kanji-stage");
+      if (stage) {
+        stage.setAttribute("data-view-scale", v.scale.toFixed(3));
+        stage.setAttribute("data-view-tx", v.tx.toFixed(4));
+        stage.setAttribute("data-view-ty", v.ty.toFixed(4));
+      }
+      var resetBtn = $("kanji-view-reset");
+      if (resetBtn) {
+        resetBtn.classList.toggle("show", v.scale > KANJI_VIEW_MIN + 0.001);
+        resetBtn.textContent = v.scale.toFixed(1) + "×｜1.0×にもどす";
+      }
+      var inBtn = $("kanji-view-in"), outBtn = $("kanji-view-out");
+      if (inBtn) inBtn.disabled = v.scale >= KANJI_VIEW_MAX - 0.001;
+      if (outBtn) outBtn.disabled = v.scale <= KANJI_VIEW_MIN + 0.001;
+      kanjiRedrawStrokes();
+    }
+    function kanjiResetView() {
+      kanjiView.scale = 1; kanjiView.tx = 0; kanjiView.ty = 0;
+      kanjiPinchStart = null;
+      kanjiPinchPrev = null;
+      kanjiApplyView();
+    }
+    /* ステージ割合 (fx,fy) の下にある論理点を固定したまま倍率を ns にする */
+    function kanjiZoomAt(fx, fy, ns) {
+      var v = kanjiView;
+      ns = Math.max(KANJI_VIEW_MIN, Math.min(KANJI_VIEW_MAX, ns));
+      var lx = (fx - v.tx) / v.scale, ly = (fy - v.ty) / v.scale;
+      v.scale = ns;
+      v.tx = fx - lx * ns;
+      v.ty = fy - ly * ns;
+      kanjiApplyView();
+    }
+    /* ＋／−ボタンの段階ズーム（中心基準。ピンチが苦手でも使えるように） */
+    function kanjiStepZoom(dir) {
+      var steps = [1, 1.5, 2, 2.5, 3];
+      var cur = kanjiView.scale;
+      var target = dir > 0 ? KANJI_VIEW_MAX : KANJI_VIEW_MIN;
+      var i;
+      if (dir > 0) {
+        for (i = 0; i < steps.length; i++) if (steps[i] > cur + 0.01) { target = steps[i]; break; }
+      } else {
+        for (i = steps.length - 1; i >= 0; i--) if (steps[i] < cur - 0.01) { target = steps[i]; break; }
+      }
+      kanjiZoomAt(0.5, 0.5, target);
+    }
+    function kanjiCanZoom() {
+      if (!kanjiSession) return false;
+      var st = kanjiSession.stage;
+      return st === "trace" || st === "write" || st === "retrace" || st === "judge";
+    }
     /* 書き取りエリアの実寸決め：固定要素（上部バー・見出し・例語・ツール・
        フィードバック・判定ボタン）の実測高さを画面高さから引き、残り全部と
        画面幅の小さい方をステージの一辺にする。例語の折り返しや拡大モードの
@@ -5194,7 +5333,12 @@
       if (!canvas || !kanjiSession) return;
       var ctx = canvas.getContext("2d");
       var size = canvas.width;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, size, size);
+      /* ピンチズームの変換をかけて描く。線の太さもガイド漢字と同じく
+         倍率ぶん太くなる（論理座標のまま描くので位置はずれない） */
+      ctx.setTransform(kanjiView.scale, 0, 0, kanjiView.scale,
+        kanjiView.tx * size, kanjiView.ty * size);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.lineWidth = Math.max(4, size * 0.036);
@@ -5210,34 +5354,145 @@
       });
     }
     function kanjiCanvasPos(e) {
+      /* 画面上の位置を、ピンチズームの逆変換で論理座標（0〜1）に戻す。
+         ズーム中に書いた線が漢字に対する正しい相対位置に付くのはこのため */
       var rect = $("kanji-canvas").getBoundingClientRect();
+      var fx = (e.clientX - rect.left) / rect.width;
+      var fy = (e.clientY - rect.top) / rect.height;
       return {
-        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
-        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+        x: Math.max(0, Math.min(1, (fx - kanjiView.tx) / kanjiView.scale)),
+        y: Math.max(0, Math.min(1, (fy - kanjiView.ty) / kanjiView.scale))
       };
     }
     function kanjiCanDraw() {
       return kanjiSession && !kanjiSession.lock &&
         (kanjiSession.stage === "trace" || kanjiSession.stage === "write" || kanjiSession.stage === "retrace");
     }
-    $("kanji-canvas").addEventListener("pointerdown", function (e) {
-      if (!kanjiCanDraw()) return;
+    function kanjiStrokeSpan(stroke) {
+      if (!stroke || !stroke.length) return 0;
+      var x0 = stroke[0].x, y0 = stroke[0].y, m = 0;
+      stroke.forEach(function (p) {
+        m = Math.max(m, Math.hypot(p.x - x0, p.y - y0));
+      });
+      return m;
+    }
+    function kanjiPinchState() {
+      var ps = Array.from(kanjiPointers.values());
+      if (ps.length < 2) return null;
+      var rect = $("kanji-canvas").getBoundingClientRect();
+      if (!rect.width) return null;
+      return {
+        dist: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y),
+        mx: ((ps[0].x + ps[1].x) / 2 - rect.left) / rect.width,
+        my: ((ps[0].y + ps[1].y) / 2 - rect.top) / rect.height
+      };
+    }
+    function kanjiPinchSnapshot(state) {
+      if (!state) return null;
+      return {
+        dist: state.dist, mx: state.mx, my: state.my,
+        scale: kanjiView.scale, tx: kanjiView.tx, ty: kanjiView.ty
+      };
+    }
+    /* 1本指＝描画、2本指＝ピンチズーム＋パン。canvas は touch-action:none で、
+       ピンチがページスクロールやブラウザズームに吸われないようにしてある */
+    var kanjiCanvasEl = $("kanji-canvas");
+    kanjiCanvasEl.addEventListener("pointerdown", function (e) {
+      if (!kanjiCanZoom()) return;
       e.preventDefault();
-      try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
-      kanjiSession.drawing = true;
-      kanjiSession.strokes.push([kanjiCanvasPos(e)]);
-      kanjiRedrawStrokes();
+      try { kanjiCanvasEl.setPointerCapture(e.pointerId); } catch (err) {}
+      kanjiPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (kanjiPointers.size === 2) {
+        /* 2本目が触れたらピンチ開始。描画中の線はそこで確定させる。
+           ただし置いた直後（ピンチのつもり）で付いた短い点・線は取り消す */
+        if (kanjiDrawPointerId !== null && kanjiCanDraw()) {
+          var stroke = kanjiSession.strokes[kanjiSession.strokes.length - 1];
+          if (stroke && Date.now() - kanjiStrokeStartedAt < 350 && kanjiStrokeSpan(stroke) < 0.03) {
+            kanjiSession.strokes.pop();
+          }
+        }
+        kanjiDrawPointerId = null;
+        if (kanjiSession) kanjiSession.drawing = false;
+        kanjiPinchPrev = kanjiPinchState();
+        kanjiPinchStart = kanjiPinchSnapshot(kanjiPinchPrev);
+        kanjiRedrawStrokes();
+      } else if (kanjiPointers.size === 1 && kanjiCanDraw()) {
+        kanjiDrawPointerId = e.pointerId;
+        kanjiStrokeStartedAt = Date.now();
+        kanjiSession.drawing = true;
+        kanjiSession.strokes.push([kanjiCanvasPos(e)]);
+        kanjiRedrawStrokes();
+      }
     });
-    $("kanji-canvas").addEventListener("pointermove", function (e) {
-      if (!kanjiSession || !kanjiSession.drawing || !kanjiCanDraw()) return;
+    kanjiCanvasEl.addEventListener("pointermove", function (e) {
+      if (!kanjiPointers.has(e.pointerId)) return;
       e.preventDefault();
-      var stroke = kanjiSession.strokes[kanjiSession.strokes.length - 1];
-      if (stroke) stroke.push(kanjiCanvasPos(e));
-      kanjiRedrawStrokes();
+      kanjiPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (kanjiPointers.size >= 2) {
+        var cur = kanjiPinchState();
+        if (cur && kanjiPinchStart && kanjiPinchStart.dist > 0) {
+          /* ピンチ開始時点を基準に変換を計算する：指の開き具合で拡大縮小、
+             中点の移動でパン。開始時の中点の下にあった論理点が、現在の中点の
+             下に来るようにする */
+          var start = kanjiPinchStart;
+          var rawScale = start.scale * cur.dist / start.dist;
+          var ns = Math.max(KANJI_VIEW_MIN, Math.min(KANJI_VIEW_MAX, rawScale));
+          var ax = (start.mx - start.tx) / start.scale;
+          var ay = (start.my - start.ty) / start.scale;
+          var txRaw = cur.mx - ax * ns;
+          var tyRaw = cur.my - ay * ns;
+          kanjiView.scale = ns;
+          kanjiView.tx = txRaw;
+          kanjiView.ty = tyRaw;
+          kanjiClampView();
+          /* 端や倍率の上限まで行ったあと指を戻したら、行き過ぎた分を
+             取り戻すまで無反応にならないよう、基準を取り直す */
+          var prev = kanjiPinchPrev;
+          if (prev) {
+            var ox = txRaw - kanjiView.tx, oy = tyRaw - kanjiView.ty;
+            var revT = (ox > 0 && cur.mx < prev.mx) || (ox < 0 && cur.mx > prev.mx) ||
+              (oy > 0 && cur.my < prev.my) || (oy < 0 && cur.my > prev.my);
+            var revS = (rawScale > KANJI_VIEW_MAX && cur.dist < prev.dist) ||
+              (rawScale < KANJI_VIEW_MIN && cur.dist > prev.dist);
+            if (revT || revS) kanjiPinchStart = kanjiPinchSnapshot(cur);
+          }
+          kanjiApplyView();
+        }
+        kanjiPinchPrev = cur;
+        return;
+      }
+      /* ピンチ後に残った1本指は kanjiDrawPointerId が null のままなので描画しない
+         （離して置き直してから描く。線が跳ぶのを防ぐ） */
+      if (e.pointerId === kanjiDrawPointerId && kanjiCanDraw()) {
+        var stroke = kanjiSession.strokes[kanjiSession.strokes.length - 1];
+        if (stroke) stroke.push(kanjiCanvasPos(e));
+        kanjiRedrawStrokes();
+      }
     });
-    function kanjiEndStroke() { if (kanjiSession) kanjiSession.drawing = false; }
-    $("kanji-canvas").addEventListener("pointerup", kanjiEndStroke);
-    $("kanji-canvas").addEventListener("pointercancel", kanjiEndStroke);
+    function kanjiPointerEnd(e) {
+      kanjiPointers.delete(e.pointerId);
+      if (e.pointerId === kanjiDrawPointerId) {
+        kanjiDrawPointerId = null;
+        if (kanjiSession) kanjiSession.drawing = false;
+      }
+      /* 3本以上触れていた場合は残った2本でピンチの基準を取り直す（跳び防止） */
+      kanjiPinchPrev = kanjiPointers.size >= 2 ? kanjiPinchState() : null;
+      kanjiPinchStart = kanjiPinchSnapshot(kanjiPinchPrev);
+    }
+    kanjiCanvasEl.addEventListener("pointerup", kanjiPointerEnd);
+    kanjiCanvasEl.addEventListener("pointercancel", kanjiPointerEnd);
+    /* iOS Safari のピンチがページズームに吸われないようステージ上では止める */
+    $("kanji-stage").addEventListener("gesturestart", function (e) { e.preventDefault(); });
+    $("kanji-stage").addEventListener("gesturechange", function (e) { e.preventDefault(); });
+    $("kanji-view-in").addEventListener("click", function () {
+      if (kanjiCanZoom()) kanjiStepZoom(1);
+    });
+    $("kanji-view-out").addEventListener("click", function () {
+      if (kanjiCanZoom()) kanjiStepZoom(-1);
+    });
+    $("kanji-view-reset").addEventListener("click", function () {
+      if (kanjiCanZoom()) kanjiResetView();
+    });
     function kanjiUndoStroke() {
       if (!kanjiCanDraw()) return;
       kanjiSession.strokes.pop();
@@ -5474,6 +5729,9 @@
     function finishKanjiSession() {
       var s = kanjiSession;
       kanjiSession = null;
+      kanjiPointers.clear();
+      kanjiDrawPointerId = null;
+      kanjiResetView();
       if (!s) return;
       var missed = s.missed.slice();
       var sec = Math.round((Date.now() - s.startTime) / 1000);
@@ -5533,6 +5791,9 @@
     $("kanji-quit").addEventListener("click", function () {
       kanjiStopAnim();
       kanjiSession = null;
+      kanjiPointers.clear();
+      kanjiDrawPointerId = null;
+      kanjiResetView();
       showScreen("scr-kanji-home");
     });
 
