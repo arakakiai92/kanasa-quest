@@ -960,6 +960,50 @@
       #kanji-choices .choice-btn{font-size:1.35rem;}
       .choice-btn.picked-good{border-color:var(--good);background:var(--good-bg);}
       .choice-btn.picked-bad{border-color:var(--bad);background:var(--bad-bg);}
+
+      /* かんじ：書き取りエリアを大きく（子の「画面が小さい・ズームできない」対応）。
+         ステージの実寸は JS の kanjiFitStage() が、固定要素の実測高さを引いた
+         残り全部に合わせて決める。ここでは固定要素側を圧縮して残りを増やす。
+         速度切替は🐢/🐇のアイコンボタンにして、ツール行を1行に収める。 */
+      main:has(#scr-kanji-play.active){padding:8px 8px 4px;}
+      /* 背の高い画面で横幅が先に上限になった分の余りはステージの上に寄せ、
+         書き取りエリア＋操作ボタンを画面下側にまとめる（指が届きやすい） */
+      .kanji-stage{margin-top:auto;}
+      .kanji-prompt{margin-bottom:2px;}
+      .kanji-info{min-height:0;padding:6px 10px;}
+      .kanji-tools{flex-wrap:nowrap;}
+      .kanji-tool-btn{
+        flex:1 1 auto;min-width:0;padding:7px 8px;white-space:nowrap;
+        font-size:clamp(.8rem,3.7vw,.95rem);
+      }
+      .kanji-tool-btn.main{flex:1.7 1 auto;}
+      .kanji-tool-btn.speed{flex:0 0 auto;padding:7px 13px;font-size:1.08rem;line-height:1.2;}
+      .kanji-actions .primary-btn{border:3px solid transparent;}
+      .kanji-actions .primary-btn.secondary{border-color:var(--line);}
+      /* 読みクイズ：漢字・例語・選択肢を大きめに（選択肢が残り高さを埋める） */
+      .kanji-big{font-size:clamp(5.2rem,17dvh,7.8rem);}
+      .kanji-read-word{font-size:1.6rem;}
+      #kanji-choices .choice-btn{font-size:1.55rem;}
+      /* 「大きく」トグル（拡大モード）：見出しを畳み、余白を削って
+         書き取りエリアを画面いっぱいに最大表示する */
+      .kanji-zoom-btn{padding:6px 13px;font-size:.92rem;}
+      .kanji-zoom-btn.on{background:var(--teal);border-color:var(--teal-dark);color:#fff;box-shadow:0 3px 0 var(--teal-dark);}
+      main:has(#scr-kanji-play.active.kanji-zoom){padding:6px 4px 4px;}
+      #scr-kanji-play.kanji-zoom .kanji-prompt{display:none;}
+      #scr-kanji-play.kanji-zoom .kanji-info{
+        flex-direction:row;flex-wrap:wrap;justify-content:center;gap:1px 10px;
+        padding:5px 10px;margin-bottom:5px;border-width:2px;border-radius:14px;
+      }
+      #scr-kanji-play.kanji-zoom .kanji-info-main{font-size:1.35rem;}
+      #scr-kanji-play.kanji-zoom .kanji-info-sub{font-size:.9rem;}
+      /* なぞり書きの音訓一覧は拡大中は畳む（例語と読みは残る）。
+         自力書きのヒント表示は問題の一部なので畳まない */
+      #scr-kanji-play.kanji-zoom[data-format="trace"] .kanji-info-sub{display:none;}
+      #scr-kanji-play.kanji-zoom .kanji-stage{border-radius:16px;}
+      #scr-kanji-play.kanji-zoom[data-format="read"] .kanji-info{flex-direction:column;flex-wrap:nowrap;}
+      #scr-kanji-play.kanji-zoom .kanji-big{font-size:clamp(7rem,25dvh,10.5rem);}
+      #scr-kanji-play.kanji-zoom .kanji-read-word{font-size:1.95rem;}
+      #scr-kanji-play.kanji-zoom #kanji-choices .choice-btn{font-size:1.85rem;}
     </style>
   </head>
   <body>
@@ -1178,6 +1222,7 @@
           <button class="back-btn" id="kanji-quit" style="margin:0;">← やめる</button>
           <div class="quiz-progress"><div class="quiz-progress-fill" id="kanji-progress-fill" style="width:0%"></div></div>
           <span class="quiz-count" id="kanji-count">1 / 20</span>
+          <button class="back-btn kanji-zoom-btn" id="kanji-zoom-btn" type="button" aria-pressed="false" aria-label="書き取りエリアを大きくする">🔍 大きく</button>
         </div>
         <div class="kanji-prompt" id="kanji-prompt"></div>
         <div class="kanji-info" id="kanji-info"></div>
@@ -1584,7 +1629,8 @@
           migrated: false
         },
         kanji: { stats: {} }, /* かんじ：stats[漢字]={n:やった回数,last:"ok"/"ng",weak:にがて度} */
-        kanjiAnimSpeed: "slow" /* 書き順アニメの速度（slow=ゆっくり/normal=ふつう、旧セーブはゆっくり） */
+        kanjiAnimSpeed: "slow", /* 書き順アニメの速度（slow=ゆっくり/normal=ふつう、旧セーブはゆっくり） */
+        kanjiZoom: false /* かんじ拡大モード（「大きく」トグル）の前回状態 */
       };
     }
     var S;
@@ -4780,7 +4826,7 @@
        showReading=true で読みを見せて、覚える材料にする。 */
     function kanjiReadInfoHtml(entry, showReading) {
       return '<div class="kanji-big">' + esc(entry.kanji) + "</div>" +
-        '<div class="kanji-info-main" style="font-size:1.35rem;">「' + kanjiWordHtml(entry, false) + "」" +
+        '<div class="kanji-info-main kanji-read-word">「' + kanjiWordHtml(entry, false) + "」" +
         (showReading ? '<span class="kanji-info-reading">（' + esc(entry.wordReading) + "）</span>" : "") +
         "</div>";
     }
@@ -4857,6 +4903,7 @@
         stage: "", strokes: [], drawing: false, animTimers: [], animEntry: null, animEndAt: 0
       };
       showScreen("scr-kanji-play");
+      kanjiApplyZoom(!!S.kanjiZoom);
       renderKanjiQuestion();
     }
     function kanjiCurrentQ() {
@@ -4876,8 +4923,11 @@
     }
     function kanjiSetFeedback(text, cls) {
       var fb = $("kanji-feedback");
+      var before = fb.offsetHeight;
       fb.textContent = text || "";
       fb.className = "feedback" + (cls ? " " + cls : "");
+      /* フィードバックが折り返して高さが変わったらステージを追従させる */
+      if (fb.offsetHeight !== before) kanjiFitStage();
     }
     function kanjiSetActions(buttons) {
       var box = $("kanji-actions");
@@ -4901,6 +4951,7 @@
         b.className = "kanji-tool-btn" + (spec.cls ? " " + spec.cls : "");
         b.textContent = spec.label;
         if (spec.id) b.id = spec.id;
+        if (spec.title) { b.title = spec.title; b.setAttribute("aria-label", spec.title); }
         b.addEventListener("click", spec.onClick);
         box.appendChild(b);
       });
@@ -4920,6 +4971,7 @@
       s.attempts = 0; s.hintStage = 0; s.lock = false;
       s.strokes = []; s.drawing = false;
       kanjiStopAnim();
+      $("scr-kanji-play").setAttribute("data-format", q.format);
       $("kanji-count").textContent = (s.idx + 1) + " / " + s.queue.length;
       $("kanji-progress-fill").style.width = (s.idx / s.queue.length * 100) + "%";
       kanjiSetFeedback("");
@@ -4963,7 +5015,7 @@
           '<span class="kanji-info-reading">（' + esc(entry.wordReading) + "）</span></div>" +
           '<div class="kanji-info-sub">' + esc(kanjiReadingsText(entry)) + "</div>";
         kanjiSetTools(kanjiDrawTools([
-          { label: "書き順を みる", cls: "sun", onClick: function () { kanjiPlayStrokeAnim(entry); } }
+          { label: "書き順を みる", cls: "sun main", onClick: function () { kanjiPlayStrokeAnim(entry); } }
         ].concat(kanjiSpeedTools())));
         kanjiSetActions([
           { label: "まだ むずかしい", cls: "secondary", onClick: function () { kanjiTraceDone(false); } },
@@ -4977,12 +5029,13 @@
           '<div class="kanji-info-main">「' + esc(entry.wordReading) + "」の " + kanjiWordHtml(entry, true) + "</div>" +
           '<div class="kanji-info-sub" id="kanji-write-sub">ヒントを おすと よみかたが 出るよ</div>';
         kanjiSetTools(kanjiDrawTools([
-          { label: "💡 ヒント", cls: "sun", id: "kanji-hint-btn", onClick: kanjiWriteHint }
+          { label: "💡 ヒント", cls: "sun main", id: "kanji-hint-btn", onClick: kanjiWriteHint }
         ].concat(kanjiSpeedTools())));
         kanjiSetActions([
           { label: "かけた！", cls: "teal", onClick: kanjiWriteReveal }
         ]);
       }
+      kanjiFitStage();
     }
 
     /* ---- 書き順アニメーション ---- */
@@ -5001,10 +5054,14 @@
     }
     function kanjiSpeedTools() {
       var cur = kanjiAnimSpeed();
+      /* 速度はアイコンだけにしてツール行を1行に収める（書き取りエリアを広げるため）。
+         選択中は .on で色が付く。意味は title / aria-label で補う。 */
       return [
-        { label: "🐢 ゆっくり", cls: "speed" + (cur === "slow" ? " on" : ""), id: "kanji-speed-slow",
+        { label: "🐢", cls: "speed" + (cur === "slow" ? " on" : ""), id: "kanji-speed-slow",
+          title: "書き順アニメ：ゆっくり",
           onClick: function () { kanjiSetAnimSpeed("slow"); } },
-        { label: "🐇 ふつう", cls: "speed" + (cur === "normal" ? " on" : ""), id: "kanji-speed-normal",
+        { label: "🐇", cls: "speed" + (cur === "normal" ? " on" : ""), id: "kanji-speed-normal",
+          title: "書き順アニメ：ふつう",
           onClick: function () { kanjiSetAnimSpeed("normal"); } }
       ];
     }
@@ -5075,6 +5132,51 @@
     }
 
     /* ---- キャンバス ---- */
+    /* 書き取りエリアの実寸決め：固定要素（上部バー・見出し・例語・ツール・
+       フィードバック・判定ボタン）の実測高さを画面高さから引き、残り全部と
+       画面幅の小さい方をステージの一辺にする。例語の折り返しや拡大モードの
+       出し入れにもそのまま追従する。線は 0〜1 の相対座標で保持しているので、
+       サイズが変わっても入力途中の線は消えず、同じ位置に描き直される。 */
+    function kanjiFitStage() {
+      var scr = $("scr-kanji-play"), stage = $("kanji-stage");
+      if (!scr || !stage || !scr.classList.contains("active")) return;
+      if (stage.style.display === "none") return;
+      var availH = scr.clientHeight - 2;
+      for (var i = 0; i < scr.children.length; i++) {
+        var el = scr.children[i];
+        if (el === stage) continue;
+        var cs = getComputedStyle(el);
+        if (cs.display === "none") continue;
+        availH -= el.offsetHeight +
+          (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      }
+      var cap = scr.classList.contains("kanji-zoom") ? 680 : 560;
+      /* 下限は極端に低い画面（横向き等）でも判定ボタンが見切れないための最低限。
+         通常の縦画面では残り高さ・画面幅の方が先に上限になる */
+      var size = Math.max(40, Math.floor(Math.min(scr.clientWidth, availH, cap)));
+      if (stage.offsetWidth !== size) stage.style.width = size + "px";
+      kanjiSizeCanvas();
+      kanjiRedrawStrokes();
+    }
+    /* 「大きく」トグル（拡大モード）。オンの間は見出しを畳んで書き取りエリアを
+       画面いっぱいに最大表示する。問題・入力途中の線・判定状態には触らない。
+       選んだ状態は次回も覚える（S.kanjiZoom、旧セーブでは未設定＝オフ）。 */
+    function kanjiApplyZoom(on) {
+      var scr = $("scr-kanji-play"), btn = $("kanji-zoom-btn");
+      if (scr) scr.classList.toggle("kanji-zoom", !!on);
+      if (btn) {
+        btn.classList.toggle("on", !!on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-label", on ? "書き取りエリアを元の大きさにもどす" : "書き取りエリアを大きくする");
+        btn.textContent = on ? "🔍 ちいさく" : "🔍 大きく";
+      }
+      kanjiFitStage();
+    }
+    $("kanji-zoom-btn").addEventListener("click", function () {
+      S.kanjiZoom = !S.kanjiZoom;
+      save();
+      kanjiApplyZoom(!!S.kanjiZoom);
+    });
     function kanjiSizeCanvas() {
       var canvas = $("kanji-canvas"), stage = $("kanji-stage");
       if (!canvas || !stage) return;
@@ -5147,10 +5249,7 @@
       kanjiRedrawStrokes();
     }
     window.addEventListener("resize", function () {
-      if (currentScreen === "scr-kanji-play" && kanjiSession) {
-        kanjiSizeCanvas();
-        kanjiRedrawStrokes();
-      }
+      if (currentScreen === "scr-kanji-play" && kanjiSession) kanjiFitStage();
     });
 
     /* ---- 判定・進行 ---- */
@@ -5232,6 +5331,7 @@
         var btn2 = $("kanji-hint-btn");
         if (btn2) btn2.textContent = "書き順を もう一度 みる";
       }
+      kanjiFitStage();
     }
     function kanjiWriteReveal() {
       var s = kanjiSession, q = kanjiCurrentQ();
@@ -5252,6 +5352,7 @@
         { label: "まちがえた", cls: "secondary", onClick: kanjiWriteWrong },
         { label: "あってた！", cls: "teal", onClick: kanjiWriteRight }
       ]);
+      kanjiFitStage();
     }
     function kanjiWriteRight() {
       var s = kanjiSession;
@@ -5277,7 +5378,7 @@
       kanjiSetFeedback("にがて復習に 入れたよ", "bad");
       beep(440, 0.15, 0);
       kanjiSetTools(kanjiDrawTools([
-        { label: "書き順を みる", cls: "sun", onClick: function () { kanjiPlayStrokeAnim(entry); } }
+        { label: "書き順を みる", cls: "sun main", onClick: function () { kanjiPlayStrokeAnim(entry); } }
       ].concat(kanjiSpeedTools())));
       kanjiSetActions([
         {
@@ -5291,6 +5392,7 @@
           }
         }
       ]);
+      kanjiFitStage();
     }
 
     /* 読みクイズ */
@@ -6200,6 +6302,8 @@
     function fitAppHeight() {
       var h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
       if (h) document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
+      /* ツールバーの出し入れ等で表示高さが変わったら書き取りエリアも追従させる */
+      if (currentScreen === "scr-kanji-play" && kanjiSession) kanjiFitStage();
     }
     window.addEventListener("resize", fitAppHeight);
     window.addEventListener("orientationchange", fitAppHeight);
